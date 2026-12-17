@@ -1,0 +1,36 @@
+{
+  "name": "pi-web-usage",
+  "version": "0.1.0",
+  "description": "PI WEB application panel: provider usage/quota/balance, fetched server-side via @narumitw/pi-usage.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "keywords": [
+    "pi-package",
+    "pi-web-plugin",
+    "pi",
+    "usage",
+    "quota"
+  ],
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "peerDependencies": {
+    "@jmfederico/pi-web": "*"
+  },
+  "devDependencies": {
+    "@narumitw/pi-usage": "0.71.3",
+    "esbuild": "0.28.2",
+    "lit": "3.3.3"
+  },
+  "piWeb": {
+    "plugins": [
+      {
+        "id": "usage",
+        "browserRoot": "browser",
+        "module": "panel.js",
+        "serverModule": "dist/server.js"
+      }
+    ]
+  }
+}

@@ -1,0 +1,86 @@
+# pi-web-usage
+
+A [PI WEB](https://pi-web.dev) plugin that adds a **Usage** application panel — visible without selecting a workspace — showing provider usage, quota, reset times, and API balances.
+
+Data comes from the same source as the terminal [pi-usage](https://www.npmjs.com/package/@narumitw/pi-usage) extension: this plugin bundles `@narumitw/pi-usage`'s provider adapters and query path and runs them **server-side** in the session daemon. Credentials never reach the browser.
+
+## How it works
+
+- **Server entry** (session daemon): queries configured providers (15 s timeout each, concurrency 2), caches the last snapshot in the plugin's persistent `dataDirectory`, re-refreshes every 15 minutes, and serves snapshots to the panel on request.
+- **Browser entry** (application panel): paints the cached snapshot instantly, with a **Refresh** button and slow auto-refresh while visible.
+- **States per provider**: fresh · stale · auth failed · unreachable · not configured · error, each with a relative "updated X ago" stamp.
+- **Credentials**: read at query time from Pi's stored credentials (`auth.json` in the agent dir) with environment-variable fallback (e.g. `DEEPSEEK_API_KEY`). Keys never enter responses, cache files, or the browser-public root — errors are redacted before leaving the server.
+
+## Install (podman + Quadlet setup)
+
+```sh
+# 1. Build (inside the pi-sandbox image, real-path mount)
+podman run --rm -v "$PWD:$PWD" -w "$PWD" pi-sandbox -- sh -c 'npm install && npm run build'
+
+# 2. Install into the pi-web-data volume (plugins dir is discovered from there)
+podman run --rm -v pi-web-data:/root/.pi-web -v "$PWD":/src:ro pi-sandbox \
+  cp -a /src /root/.pi-web/plugins/pi-web-usage
+
+# 3. Enable: Settings -> PI WEB plugins -> Usage
+# 4. Activate: restart the session daemon, then reload the browser tab
+systemctl --user restart pi-web-sessiond
+```
+
+Optional: to also list the package under **Settings → Pi packages**, run `pi install /root/.pi-web/plugins/pi-web-usage` from a one-off container with both `pi-agent-home` and `pi-web-data` mounted.
+
+### What needs a restart vs a reload
+
+| Change | Action |
+| --- | --- |
+| Install, backend (`src/server.js`) change | `systemctl --user restart pi-web-sessiond`, then reload the browser tab |
+| Browser-only (`src/panel.js`) change, local install | Reload the browser tab (backend keeps running; PI WEB pairs new UI with the running backend for local dirs) |
+| Enable/disable | Settings → PI WEB plugins; server-backed changes need the daemon restart |
+
+Restarting the session daemon interrupts active sessions — restart when idle.
+
+## Testing
+
+1. Panel appears with no workspace selected; paints instantly from cache.
+2. Cache file exists: `/root/.pi-web` plugin data dir on the `pi-web-data` volume → `usage-cache.json`.
+3. Configured providers (e.g. `zai`, `deepseek`) show live metrics; deliberate failure modes: remove a credential → *auth failed* after refresh; block network → *unreachable*; age the cache → *stale* on next paint.
+4. Refresh button round-trips; timer refreshes appear in `journalctl --user -u pi-web-sessiond`.
+5. `grep -ri "api" browser/` finds no key material (nothing secret ships in the browser root).
+
+## Cleanup
+
+Disable in **Settings → PI WEB plugins**, restart the session daemon, then remove `/root/.pi-web/plugins/pi-web-usage` (and `pi remove pi-web-usage` if installed as a Pi package). The cache lives in the plugin's own data directory and goes with it.
+
+## Limitations (pending implementation)
+
+- **Env-key providers need `EnvironmentFile`**: the session-daemon container currently receives no `.env`, so providers authenticated only via environment variables (e.g. `OPENROUTER_API_KEY`) show *not configured*. To enable them, add an `EnvironmentFile` (env file with the keys) to the `pi-web-sessiond` quadlet and restart the daemon. **Pending implementation** in the pi-sandbox Quadlet units.
+- **OAuth-heavy providers** (Codex/ChatGPT, GitHub Copilot, Anthropic OAuth) are not queried; their auth resolution needs Pi's extension context, which plugins do not have.
+- **Target-selection providers** (Fireworks accounts, Command Code resets) are out of scope; the panel is read-only by design.
+- No plugin settings UI in v1; cadences are compiled in (15 min server refresh, 5 min freshness labeling).
+
+## Development
+
+```sh
+npm install        # pinned dev deps: esbuild, lit, @narumitw/pi-usage
+npm run build      # esbuild: src/panel.js -> browser/panel.js, src/server.js -> dist/server.js
+```
+
+The server bundle keeps `@earendil-works/pi-coding-agent` external (host-provided by the daemon, imported lazily) and bundles `@narumitw/pi-usage` in, so the installed folder is self-contained. Contracts: `@jmfederico/pi-web` `plugin-api` / `server-plugin-api` type declarations (API v5) and <https://pi-web.dev/plugins.md>. See `PLAN.md` and `AGENTS.md` for design decisions and agent-facing context.
+
+### Local end-to-end test (no daemon needed)
+
+The server entry loads standalone when the host package is stubbed; a fake env key then exercises the real network path and failure classification:
+
+```sh
+mkdir -p node_modules/@earendil-works/pi-coding-agent
+printf '{"name":"@earendil-works/pi-coding-agent","type":"module","main":"index.js"}' > node_modules/@earendil-works/pi-coding-agent/package.json
+printf 'export function readStoredCredential() { return undefined; }\n' > node_modules/@earendil-works/pi-coding-agent/index.js
+DEEPSEEK_API_KEY=sk-fake node --input-type=module -e '
+import plugin from "./dist/server.js";
+const ctx = { dataDirectory: "/tmp/usage-test", logger: { info(){}, warn(){} }, lifetimeSignal: new AbortController().signal };
+const p = plugin.activate(ctx);
+await p.start();
+setTimeout(() => { console.log(p.peer.request({ operation: "usage" })); p.dispose(); process.exit(0); }, 8000);
+'
+```
+
+Expected: snapshot transitions loading → `auth-failed` (DeepSeek answers 401 for a fake key), `usage-cache.json` written, no key material in the cache.
