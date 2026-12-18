@@ -13,20 +13,31 @@ Data comes from the same source as the terminal [pi-usage](https://www.npmjs.com
 
 ## Install (podman + Quadlet setup)
 
+**Using pi-sandbox:** one command from this folder — it builds inside the
+pi-sandbox image and installs the built package into the pi-web-data plugins
+dir, printing the restart/reload hint:
+
 ```sh
-# 1. Build (inside the pi-sandbox image, real-path mount)
-podman run --rm -v "$PWD:$PWD" -w "$PWD" pi-sandbox -- sh -c 'npm install && npm run build'
-
-# 2. Install into the pi-web-data volume (plugins dir is discovered from there)
-podman run --rm -v pi-web-data:/root/.pi-web -v "$PWD":/src:ro pi-sandbox \
-  cp -a /src /root/.pi-web/plugins/pi-web-usage
-
-# 3. Enable: Settings -> PI WEB plugins -> Usage
-# 4. Activate: restart the session daemon, then reload the browser tab
-systemctl --user restart pi-web-sessiond
+pi web build
 ```
 
-Optional: to also list the package under **Settings → Pi packages**, run `pi install /root/.pi-web/plugins/pi-web-usage` from a one-off container with both `pi-agent-home` and `pi-web-data` mounted.
+**Without the wrapper** (plain podman):
+
+```sh
+cd /home/latitude/Documents/code/applications/pi/plugins/pi-web-usage
+podman run --rm -v "$PWD:$PWD" -w "$PWD" pi-sandbox -- sh -c 'npm install && npm run build'
+podman run --rm -v pi-web-data:/root/.pi-web -v "$PWD":/src:ro pi-sandbox \
+  sh -c 'rm -rf /root/.pi-web/plugins/pi-web-usage && cp -a /src /root/.pi-web/plugins/pi-web-usage'
+systemctl --user restart pi-web-sessiond     # when no active sessions
+```
+
+Then, in both cases: enable **Settings → PI WEB plugins → Usage** and reload
+the browser tab. The daemon restart interrupts active sessions — run it when
+idle.
+
+Optional: to also list the package under **Settings → Pi packages**, run
+`pi install /root/.pi-web/plugins/pi-web-usage` from a one-off container with
+both `pi-agent-home` and `pi-web-data` mounted.
 
 ### What needs a restart vs a reload
 
