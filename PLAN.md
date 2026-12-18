@@ -45,7 +45,7 @@ A PI WEB **Usage** application panel (visible without a workspace) showing provi
 ## Install / activation (podman + Quadlet)
 
 1. Build in pi-sandbox image (real-path mount): `npm install && npm run build`.
-2. Copy built folder → `/root/.web/plugins`… precisely: `pi-web-data` volume → `/root/.pi-web/plugins/pi-web-usage`.
+2. Copy built folder → `pi-web-data` volume → `/root/.pi-web/plugins/pi-web-usage` (replace: `rm -rf` the target first).
 3. Optional Pi-package registration: `pi install /root/.pi-web/plugins/pi-web-usage` (one-shot container with both volumes).
 4. Enable in Settings → PI WEB plugins → restart sessiond → reload browser.
 
@@ -57,70 +57,12 @@ Panel without workspace; instant paint; cache file written; live rows for config
 
 Disable → daemon restart → remove plugins-dir copy / `pi remove` → cache gone with plugin dataDirectory.
 
-## Wrapper patch — `pi web build` (PENDING, apply in the pi-sandbox repo)
+## Wrapper integration
 
-The pi-sandbox repo is not mounted in the plugin session; apply this patch in
-a session from that directory (or host-side). Generic for any local pi-web
-plugin — nothing plugin-specific in the wrapper.
-
-**1. `pi.sh` — add a `build` verb inside `web_pi`'s case (after `add`'s
-block, before `remove`):**
-
-```sh
-        build)
-            if [ $# -eq 0 ]; then
-                set -- "$PWD"
-            fi
-            for _dir in "$@"; do
-                _abs=$(readlink -f "$_dir" 2>/dev/null) || { echo "pi: not a directory: $_dir" >&2; continue; }
-                [ -d "$_abs" ] || { echo "pi: not a directory: $_dir" >&2; continue; }
-                if ! grep -q '"build"' "$_abs/package.json" 2>/dev/null; then
-                    echo "pi: no build script in $_abs/package.json — nothing to build" >&2
-                    continue
-                fi
-                echo "pi: building $(basename "$_abs") inside the image..."
-                if podman run --rm -v "$_abs:$_abs" -w "$_abs" "$IMAGE" -- \
-                    sh -c 'npm install --no-fund --no-audit && npm run build'; then
-                    if grep -q '"piWeb"' "$_abs/package.json" 2>/dev/null; then
-                        base=$(basename "$_abs")
-                        podman run --rm -v pi-web-data:/root/.pi-web -v "$_abs:/src:ro" "$IMAGE" \
-                            sh -c "rm -rf '/root/.pi-web/plugins/$base' && cp -a /src '/root/.pi-web/plugins/$base'"
-                        echo "pi: installed to pi-web-data:/root/.pi-web/plugins/$base"
-                        echo "pi: backend changed -> systemctl --user restart pi-web-sessiond (when idle)"
-                        echo "pi: browser-only change -> reload the browser tab"
-                    else
-                        echo "pi: no piWeb.plugins in package.json — built only, nothing installed"
-                    fi
-                else
-                    echo "pi: build failed" >&2
-                fi
-            done
-            ;;
-```
-
-**2. `pi.sh` usage/help text** — extend the verbs line:
-`pi web <verb>     add | build | remove | start | restart | stop | logs | doctor`
-and add example `pi web build           # build + install a local plugin (default: $PWD)`.
-
-**3. `tests/smoke.sh`** — wiring check (suite grows by one):
-
-```sh
-check "pi web build verb wired" "PI_WEB_BUILD_OK" \
-    sh -c "grep -q '^        build)' '$ROOT/pi.sh' \
-        && grep -q 'pi-web-data' '$ROOT/pi.sh' \
-        && grep -q 'no build script in' '$ROOT/pi.sh' \
-        && echo PI_WEB_BUILD_OK"
-```
-
-**4. pi-sandbox README** — "When to run what" row: `build + install a local
-pi-web plugin` → `pi web build`; mention in the pi-web Run section that
-`pi web build` replaces the manual podman build/install two-step.
-
-Notes: `rm -rf` before `cp -a` makes re-installs replace cleanly (without it,
-the second install nests `src/` inside the target); plain verb (no flag) is
-deliberately scoped under `web` so it can never shadow a future upstream
-`pi plugin …` command; dir arguments with whitespace are unsupported (same
-as project mounts).
+`pi web plugin build` (build a local pi-web plugin inside the image,
+install it into the pi-web-data plugins dir, restart the session daemon)
+is implemented in the pi-sandbox wrapper (pi.sh), not in this repo; this
+repo documents usage only.
 
 ## Scope guards (pending implementation)
 

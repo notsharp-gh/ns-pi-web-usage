@@ -21,8 +21,7 @@ Context for agent sessions working in this repository.
 
 ## Build & install
 
-- `npm install && npm run build` (esbuild; server externals: `@earendil-works/*`, `@jmfederico/pi-web`; `@narumitw/pi-usage` bundled in).
-- Install route: copy the built folder to `/root/.pi-web/plugins/pi-web-usage` (on the `pi-web-data` volume), enable in **Settings → PI WEB plugins**, `systemctl --user restart pi-web-sessiond`, reload the browser tab.
+- Build + install: `pi web plugin build` from this folder (pi-sandbox wrapper: builds inside the image, installs into `pi-web-data:/root/.pi-web/plugins/`, restarts the session daemon). Manual equivalent: `npm install && npm run build`, copy this folder to `/root/.pi-web/plugins/pi-web-usage`, restart the daemon, reload the tab. Server bundle externals: `@earendil-works/*`, `@jmfederico/pi-web`; `@narumitw/pi-usage` bundled in.
 - Server change → daemon restart + tab reload. Browser-only change → tab reload (local installs pair new UI with the running backend).
 
 ## Repo conventions

@@ -13,27 +13,31 @@ Data comes from the same source as the terminal [pi-usage](https://www.npmjs.com
 
 ## Install (podman + Quadlet setup)
 
-**Using pi-sandbox:** one command from this folder — it builds inside the
-pi-sandbox image and installs the built package into the pi-web-data plugins
-dir, printing the restart/reload hint:
+**Using the pi-sandbox wrapper** — one command from this folder; it builds
+the plugin inside the pi-sandbox image, installs it into the pi-web-data
+plugins dir, and restarts the session daemon (interrupts active sessions):
 
 ```sh
-pi web build
+pi web plugin build
 ```
 
-**Without the wrapper** (plain podman):
+If the `pi-sandbox` image is missing, it exits with a hint to run `pi build`
+(or `./pi_setup.sh`) from the pi-sandbox repo first.
+
+**Without the wrapper** (plain podman) — what the command does under the
+hood:
 
 ```sh
-cd /home/latitude/Documents/code/applications/pi/plugins/pi-web-usage
-podman run --rm -v "$PWD:$PWD" -w "$PWD" pi-sandbox -- sh -c 'npm install && npm run build'
+podman run --rm -v "$PWD:$PWD" -w "$PWD" pi-sandbox -- \
+  sh -c 'npm install --no-fund --no-audit && npm run build'
 podman run --rm -v pi-web-data:/root/.pi-web -v "$PWD":/src:ro pi-sandbox \
   sh -c 'rm -rf /root/.pi-web/plugins/pi-web-usage && cp -a /src /root/.pi-web/plugins/pi-web-usage'
 systemctl --user restart pi-web-sessiond     # when no active sessions
 ```
 
-Then, in both cases: enable **Settings → PI WEB plugins → Usage** and reload
-the browser tab. The daemon restart interrupts active sessions — run it when
-idle.
+Browser-only changes (`src/panel.js`) need only a browser tab reload. On
+first install, enable **Settings → PI WEB plugins → Usage**, then reload the
+tab.
 
 Optional: to also list the package under **Settings → Pi packages**, run
 `pi install /root/.pi-web/plugins/pi-web-usage` from a one-off container with
