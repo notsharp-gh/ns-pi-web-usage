@@ -32,7 +32,10 @@ const CACHE_VERSION = 1;
 // target-selection providers (Fireworks, Command Code) are out of scope; they
 // need Pi's extension-context auth resolution this plugin does not have.
 const CANDIDATES = [
-	{ id: "zai", env: ["ZAI_API_KEY"] },
+	// modelBaseUrl: some adapters derive their usage endpoints from
+	// auth.model.baseUrl (queryZaiUsage -> zaiOrigin); provide the provider's
+	// official origin where the bundled query path needs it.
+	{ id: "zai", env: ["ZAI_API_KEY"], modelBaseUrl: "https://api.z.ai" },
 	{ id: "deepseek", env: ["DEEPSEEK_API_KEY"] },
 	{ id: "openrouter", env: ["OPENROUTER_API_KEY"] },
 	{ id: "xai", env: ["XAI_API_KEY"] },
@@ -98,7 +101,8 @@ function fingerprintKey(key) {
 	return createHash("sha256").update(key).digest("hex").slice(0, 16);
 }
 
-async function queryProvider(id, key, signal) {
+async function queryProvider(provider, signal) {
+	const { id, key, modelBaseUrl } = provider;
 	const adapter = adapterForProvider(id);
 	if (!adapter) {
 		return {
@@ -115,6 +119,8 @@ async function queryProvider(id, key, signal) {
 		fingerprint: `pi-web-usage:${id}:${fingerprintKey(key)}`,
 		secrets: [key],
 		auth: { apiKey: key },
+		// Some adapters read auth.model.baseUrl to derive usage endpoints.
+		model: modelBaseUrl === undefined ? undefined : { baseUrl: modelBaseUrl },
 	};
 	// Static credentials: no auth staleness to guard between requests.
 	const guard = async () => {};
@@ -219,7 +225,7 @@ export default {
 					const results = await mapWithConcurrency(
 						configured,
 						QUERY_CONCURRENCY,
-						(provider) => queryProvider(provider.id, provider.key, lifetimeSignal),
+						(provider) => queryProvider(provider, lifetimeSignal),
 					);
 					if (disposed) return;
 					snapshot = {

@@ -81,21 +81,25 @@ npm run build      # esbuild: src/panel.js -> browser/panel.js, src/server.js ->
 
 The server bundle keeps `@earendil-works/pi-coding-agent` external (host-provided by the daemon, imported lazily) and bundles `@narumitw/pi-usage` in, so the installed folder is self-contained. Contracts: `@jmfederico/pi-web` `plugin-api` / `server-plugin-api` type declarations (API v5) and <https://pi-web.dev/plugins.md>. See `PLAN.md` and `AGENTS.md` for design decisions and agent-facing context.
 
-### Local end-to-end test (no daemon needed)
+### Local end-to-end test
 
-The server entry loads standalone when the host package is stubbed; a fake env key then exercises the real network path and failure classification:
+`npm install` auto-installs `@earendil-works/pi-coding-agent` (peer of
+`@narumitw/pi-usage`), so the bundled server resolves the real credential
+reader. A local run therefore uses the credentials in `~/.pi/agent/auth.json`
+(or env keys) and makes **real provider API calls** — don't be surprised by
+real balances in the output, and don't run it with credentials you don't want
+touched:
 
 ```sh
-mkdir -p node_modules/@earendil-works/pi-coding-agent
-printf '{"name":"@earendil-works/pi-coding-agent","type":"module","main":"index.js"}' > node_modules/@earendil-works/pi-coding-agent/package.json
-printf 'export function readStoredCredential() { return undefined; }\n' > node_modules/@earendil-works/pi-coding-agent/index.js
-DEEPSEEK_API_KEY=sk-fake node --input-type=module -e '
+npm run build
+node --input-type=module -e '
 import plugin from "./dist/server.js";
 const ctx = { dataDirectory: "/tmp/usage-test", logger: { info(){}, warn(){} }, lifetimeSignal: new AbortController().signal };
 const p = plugin.activate(ctx);
 await p.start();
-setTimeout(() => { console.log(p.peer.request({ operation: "usage" })); p.dispose(); process.exit(0); }, 8000);
+setTimeout(() => { console.log(JSON.stringify(p.peer.request({ operation: "usage" }), null, 1)); p.dispose(); process.exit(0); }, 12000);
 '
 ```
 
-Expected: snapshot transitions loading → `auth-failed` (DeepSeek answers 401 for a fake key), `usage-cache.json` written, no key material in the cache.
+Expect per-provider rows with `fresh` metrics, or honest `auth-failed` /
+`unreachable` errors. No key material appears in the snapshot or the cache.
