@@ -28,7 +28,7 @@
       {
         "id": "usage",
         "browserRoot": "browser",
-        "module": "panel.js",
+        "module": "browser/panel.js",
         "serverModule": "dist/server.js"
       }
     ]
