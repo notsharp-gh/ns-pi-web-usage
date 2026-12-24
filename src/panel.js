@@ -75,7 +75,7 @@ function _renderBucket(bucket) {
 	return html`
 		<div style="margin: 6px 0 0">
 			<div style="display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px">
-				<span style="flex: 1; min-width: 0; overflow-wrap: anywhere">${bucket.label ?? bucket.id}</span>
+				<span style="flex: 1 1 auto; white-space: nowrap">${bucket.label ?? bucket.id}</span>
 				<span style="opacity: 0.75; font-variant-numeric: tabular-nums">${text}</span>
 				${resetsSuffix(bucket.resetsAt)}
 			</div>
@@ -191,18 +191,17 @@ function definePanel(styles) {
 			const providers = this.snapshot?.providers ?? [];
 			const generatedAt = this.snapshot?.generatedAt;
 			return html`
-				<div class="ui-toolbar" style="display:flex; align-items:center; gap:12px">
-					<div class="ui-toolbar-title" style="flex:1">
-						Provider usage
-						${generatedAt
-							? html`<span style="font-weight:normal; opacity:0.7">
-									· updated ${ago(generatedAt)}
-								</span>`
-							: nothing}
-					</div>
+				<div class="ui-toolbar" style="display:flex; flex-wrap:wrap; align-items:center; column-gap:12px; row-gap:4px">
+					<div class="ui-toolbar-title" style="white-space:nowrap">Provider usage</div>
+					${generatedAt
+						? html`<span style="opacity:0.7; font-size:0.9em; white-space:nowrap">
+								updated ${ago(generatedAt)}
+							</span>`
+						: nothing}
 					<button
 						type="button"
 						class="ui-button"
+						style="margin-left:auto"
 						?disabled=${this.refreshing}
 						@click=${() => void this._refresh()}
 					>
@@ -243,7 +242,7 @@ function definePanel(styles) {
 							? html`<span style="opacity:0.65">(${provider.accountLabel})</span>`
 							: nothing}
 						${provider.semantics?.label
-							? html`<span style="opacity:0.65; font-size:0.9em; min-width:0; overflow-wrap:anywhere">
+							? html`<span style="opacity:0.65; font-size:0.9em; min-width:0">
 									${provider.semantics.label}
 								</span>`
 							: nothing}
