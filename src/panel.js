@@ -74,8 +74,8 @@ function _renderBucket(bucket) {
 		: `${bucket.used ?? 0} of ${bucket.limit ?? 0} used · ${bucket.remaining ?? 0} left`;
 	return html`
 		<div style="margin: 6px 0 0">
-			<div style="display: flex; align-items: baseline; gap: 8px">
-				<span style="flex: 1">${bucket.label ?? bucket.id}</span>
+			<div style="display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px">
+				<span style="flex: 1; min-width: 0; overflow-wrap: anywhere">${bucket.label ?? bucket.id}</span>
 				<span style="opacity: 0.75; font-variant-numeric: tabular-nums">${text}</span>
 				${resetsSuffix(bucket.resetsAt)}
 			</div>
@@ -237,13 +237,13 @@ function definePanel(styles) {
 				<section
 					style="border:1px solid var(--pi-border, transparent); border-radius:8px; padding:12px 16px; margin:8px 0"
 				>
-					<div style="display:flex; align-items:baseline; gap:10px">
-						<strong>${provider.displayName ?? provider.id}</strong>
+					<div style="display:flex; flex-wrap:wrap; align-items:baseline; column-gap:8px; row-gap:2px">
+						<strong style="min-width:0; overflow-wrap:anywhere">${provider.displayName ?? provider.id}</strong>
 						${provider.accountLabel
 							? html`<span style="opacity:0.65">(${provider.accountLabel})</span>`
 							: nothing}
 						${provider.semantics?.label
-							? html`<span style="opacity:0.65; font-size:0.9em">
+							? html`<span style="opacity:0.65; font-size:0.9em; min-width:0; overflow-wrap:anywhere">
 									${provider.semantics.label}
 								</span>`
 							: nothing}
@@ -267,7 +267,7 @@ function definePanel(styles) {
 						</span>
 					</div>
 					${notes.map(
-						(note) => html`<div style="opacity:0.75; margin-top:6px">${note}</div>`,
+						(note) => html`<div style="opacity:0.75; margin-top:6px; overflow-wrap:anywhere">${note}</div>`,
 					)}
 					${provider.error
 						? html`<p style="opacity:0.8; margin:6px 0 0; overflow-wrap:anywhere">
