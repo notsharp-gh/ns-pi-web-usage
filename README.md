@@ -4,6 +4,12 @@ A [PI WEB](https://pi-web.dev) plugin that adds a **Usage** application panel �
 
 Data comes from the same source as the terminal [pi-usage](https://www.npmjs.com/package/@narumitw/pi-usage) extension: this plugin bundles `@narumitw/pi-usage`'s provider adapters and query path and runs them **server-side** in the session daemon. Credentials never reach the browser.
 
+## What it shows
+
+- **Subscription-style providers** (e.g. Z.AI GLM Coding Plan): window buckets as progress bars — 5-hour percent window, weekly used/limit with reset time — plus the plan line (name · renews date) and the provider's semantics label, mirroring the terminal extension's readout.
+- **API-key providers** (e.g. DeepSeek): balance/allowance metrics.
+- Per-provider state badges and redacted errors: `fresh`, `stale`, `auth failed`, `unreachable`, `not configured`.
+
 ## How it works
 
 - **Server entry** (session daemon): queries configured providers (15 s timeout each, concurrency 2), caches the last snapshot in the plugin's persistent `dataDirectory`, re-refreshes every 15 minutes, and serves snapshots to the panel on request.

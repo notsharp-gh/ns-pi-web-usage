@@ -139,6 +139,12 @@ async function queryProvider(provider, signal) {
 			fetchedAt: new Date().toISOString(),
 			capturedAt: report.capturedAt,
 			metrics: report.metrics ?? [],
+			// Full display shape: window buckets + plan notes + semantics are
+			// where subscription providers (Z.AI) carry their data.
+			buckets: report.buckets ?? [],
+			notes: report.notes ?? [],
+			semantics: report.semantics ?? null,
+			...(report.accountLabel === undefined ? {} : { accountLabel: report.accountLabel }),
 		};
 	} catch (error) {
 		if (signal.aborted) throw error;

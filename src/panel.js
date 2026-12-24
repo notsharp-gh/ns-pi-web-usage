@@ -50,6 +50,49 @@ function ago(iso, now = Date.now()) {
 	return `${hours} h ago`;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// Bucket resetsAt is epoch SECONDS; render as "HH:mm on D MMM".
+function resetsSuffix(resetsAt) {
+	if (!Number.isFinite(resetsAt) || resetsAt <= 0) return nothing;
+	const date = new Date(resetsAt * 1000);
+	if (Number.isNaN(date.getTime())) return nothing;
+	const hh = String(date.getHours()).padStart(2, "0");
+	const mm = String(date.getMinutes()).padStart(2, "0");
+	return html`<span style="opacity: 0.65">(resets ${hh}:${mm} on ${date.getDate()} ${MONTHS[date.getMonth()]})</span>`;
+}
+
+function _renderBucket(bucket) {
+	const percentBucket = bucket.unit === "percent" || bucket.limit === 100;
+	const fill = percentBucket
+		? Math.max(0, Math.min(100, bucket.used ?? 0))
+		: bucket.limit
+			? Math.max(0, Math.min(100, ((bucket.used ?? 0) / bucket.limit) * 100))
+			: 0;
+	const text = percentBucket
+		? `${Math.round(bucket.remaining ?? 0)}% left`
+		: `${bucket.used ?? 0} of ${bucket.limit ?? 0} used · ${bucket.remaining ?? 0} left`;
+	return html`
+		<div style="margin: 6px 0 0">
+			<div style="display: flex; align-items: baseline; gap: 8px">
+				<span style="flex: 1">${bucket.label ?? bucket.id}</span>
+				<span style="opacity: 0.75; font-variant-numeric: tabular-nums">${text}</span>
+				${resetsSuffix(bucket.resetsAt)}
+			</div>
+			<div
+				style="
+					height: 6px; border-radius: 3px; overflow: hidden; margin-top: 3px;
+					background: var(--pi-border, var(--pi-muted, rgba(128, 128, 128, 0.35)));
+				"
+			>
+				<div
+					style="height: 100%; width: ${fill}%; background: var(--pi-accent); border-radius: inherit"
+				></div>
+			</div>
+		</div>
+	`;
+}
+
 function definePanel(styles) {
 	if (customElements.get("pi-web-usage-panel")) return;
 
@@ -186,12 +229,24 @@ function definePanel(styles) {
 			const stale = provider.state === "stale" || provider.state === "error";
 			const failing =
 				provider.state === "auth-failed" || provider.state === "unreachable";
+			const buckets = provider.buckets ?? [];
+			const metrics = provider.metrics ?? [];
+			const notes = provider.notes ?? [];
+			const hasData = buckets.length > 0 || metrics.length > 0;
 			return html`
 				<section
 					style="border:1px solid var(--pi-border, transparent); border-radius:8px; padding:12px 16px; margin:8px 0"
 				>
 					<div style="display:flex; align-items:baseline; gap:10px">
 						<strong>${provider.displayName ?? provider.id}</strong>
+						${provider.accountLabel
+							? html`<span style="opacity:0.65">(${provider.accountLabel})</span>`
+							: nothing}
+						${provider.semantics?.label
+							? html`<span style="opacity:0.65; font-size:0.9em">
+									${provider.semantics.label}
+								</span>`
+							: nothing}
 						${badge
 							? html`<span
 									style="
@@ -211,19 +266,26 @@ function definePanel(styles) {
 							${provider.fetchedAt ? ago(provider.fetchedAt) : ""}
 						</span>
 					</div>
+					${notes.map(
+						(note) => html`<div style="opacity:0.75; margin-top:6px">${note}</div>`,
+					)}
 					${provider.error
 						? html`<p style="opacity:0.8; margin:6px 0 0; overflow-wrap:anywhere">
 								${provider.error}
 							</p>`
 						: nothing}
-					${(provider.metrics ?? []).length > 0
+					${buckets.map((bucket) => _renderBucket(bucket))}
+					${!hasData && !provider.error && notes.length === 0 && provider.state === "fresh"
+						? html`<p style="opacity:0.7; margin:6px 0 0">No usage data reported.</p>`
+						: nothing}
+					${metrics.length > 0
 						? html`<dl
 								style="
 									display:grid; grid-template-columns:auto 1fr; gap:2px 16px;
 									margin:8px 0 0; font-variant-numeric:tabular-nums;
 								"
 							>
-								${provider.metrics.map(
+								${metrics.map(
 									(metric) => html`
 										<dt style="opacity:0.75">${metric.label ?? metric.id}</dt>
 										<dd style="margin:0">
